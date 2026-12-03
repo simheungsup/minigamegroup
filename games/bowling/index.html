@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>볼링 게임</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #2a3150 0%, #11141f 70%);
+    color: #e8ecf5; font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    user-select: none;
+  }
+  h1 { margin: 10px 0 6px; font-size: 22px; letter-spacing: 2px; }
+  #score { display: flex; gap: 3px; margin-bottom: 8px; }
+  .frame { width: 52px; background: #f6f2e8; color: #1a1d29; border-radius: 4px; overflow: hidden; border: 2px solid transparent; }
+  .frame.f10 { width: 74px; }
+  .frame.current { border-color: #ffcf3f; box-shadow: 0 0 10px #ffcf3f88; }
+  .frame .num { background: #2d3553; color: #c7cde0; font-size: 11px; text-align: center; padding: 1px 0; }
+  .frame .rolls { display: flex; justify-content: flex-end; height: 22px; }
+  .frame .rolls span { width: 22px; border-left: 1px solid #c9c2b0; border-bottom: 1px solid #c9c2b0; text-align: center; font-weight: 700; font-size: 14px; line-height: 21px; }
+  .frame .rolls span.x { color: #d6336c; }
+  .frame .rolls span.s { color: #1c7ed6; }
+  .frame .total { height: 24px; text-align: center; font-weight: 800; font-size: 16px; line-height: 24px; }
+  .frame.sum { width: 64px; background: #ffcf3f; }
+  .frame.sum .total { height: 46px; line-height: 46px; font-size: 22px; }
+  main { display: flex; gap: 16px; align-items: flex-start; }
+  canvas {
+    height: min(calc(100vh - 120px), 900px); width: auto; aspect-ratio: 560 / 900;
+    border-radius: 10px; box-shadow: 0 10px 40px #0009; cursor: crosshair; touch-action: none;
+  }
+  aside { width: 230px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #1d2335cc; border: 1px solid #333c5c; border-radius: 10px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; color: #ffcf3f; }
+  .stat { display: flex; justify-content: space-between; font-size: 14px; margin: 4px 0; }
+  .stat b { font-size: 16px; }
+  .spin-row { display: flex; align-items: center; gap: 6px; }
+  .spin-row button { flex: 0 0 34px; }
+  #spinBar { flex: 1; height: 12px; background: #0e1120; border-radius: 6px; position: relative; overflow: hidden; }
+  #spinFill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #4dabf7, #da77f2); }
+  #spinBar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff8; }
+  #spinLabel { text-align: center; font-size: 13px; margin-top: 6px; color: #b7bfd8; }
+  button {
+    background: #3b4670; color: #fff; border: none; border-radius: 6px; padding: 8px 10px;
+    font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: #4c5a8f; }
+  button.primary { background: #e8590c; width: 100%; }
+  button.primary:hover { background: #fd7e14; }
+  ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: #c7cde0; }
+  kbd { background: #0e1120; border: 1px solid #444e75; border-radius: 3px; padding: 0 4px; font-size: 12px; }
+  .home-link { position: fixed; top: 10px; left: 12px; z-index: 10; color: #e8ecf5; text-decoration: none; background: #1d2335cc; border: 1px solid #333c5c; border-radius: 8px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
+  .home-link:hover { background: #3b4670; }
+  .home-link:focus-visible, .side-link:focus-visible { outline: 3px solid #ffcf3f; outline-offset: 2px; }
+  .side-link { display: block; text-align: center; color: #c7cde0; font-size: 13px; padding: 4px; }
+  @media (max-width: 860px) {
+    main { flex-direction: column; align-items: center; }
+    aside { width: min(560px, 95vw); }
+    .frame { width: 30px; } .frame.f10 { width: 44px; } .frame.sum { width: 40px; }
+    .frame .rolls span { width: 14px; font-size: 11px; }
+    .frame .total { font-size: 12px; } .frame.sum .total { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<a class="home-link" href="../../index.html">← 홈</a>
+<h1>🎳 BOWLING</h1>
+<div id="score"></div>
+<main>
+  <canvas id="c" width="560" height="900"></canvas>
+  <aside>
+    <div class="card">
+      <h3>게임 정보</h3>
+      <div class="stat"><span>프레임</span><b id="frameInfo">1 / 10</b></div>
+      <div class="stat"><span>투구</span><b id="rollInfo">1구</b></div>
+      <div class="stat"><span>현재 점수</span><b id="curScore">0</b></div>
+      <div class="stat"><span>최고 점수</span><b id="bestScore">0</b></div>
+    </div>
+    <div class="card">
+      <h3>훅 (회전)</h3>
+      <div class="spin-row">
+        <button id="spinL" title="Q">◀</button>
+        <div id="spinBar"><div id="spinFill"></div></div>
+        <button id="spinR" title="E">▶</button>
+      </div>
+      <div id="spinLabel">직구</div>
+    </div>
+    <div class="card">
+      <h3>조작법</h3>
+      <ul>
+        <li><b>1단계</b> 마우스/<kbd>←</kbd><kbd>→</kbd>로 위치 → 클릭</li>
+        <li><b>2단계</b> 흔들리는 조준선을 클릭으로 고정</li>
+        <li><b>3단계</b> 파워 게이지를 클릭으로 고정 → 투구!</li>
+        <li><kbd>Q</kbd>/<kbd>E</kbd> 훅 방향·세기 조절</li>
+        <li><kbd>Space</kbd> 클릭 대신 사용 가능</li>
+        <li><kbd>M</kbd> 소리 켜기/끄기 · <kbd>R</kbd> 새 게임</li>
+      </ul>
+    </div>
+    <button class="primary" id="newGame">새 게임</button>
+    <button id="muteBtn">🔊 소리 켜짐</button>
+    <a class="side-link" href="intro.html">게임 소개 · 공략 보기</a>
+  </aside>
+</main>
+
+<script>
+(() => {
+// ===================== 상수 =====================
+const W = 560, H = 900;
+const CX = 280, LANE_L = 140, LANE_R = 420, GUT = 24;
+const FOUL_Y = 780, PIT_Y = 22, BALL_START_Y = 838, HOOK_START_Y = 560;
+const BALL_R = 17, PIN_R = 11, PIN_SP = 62, HEAD_Y = 232;
+const BALL_M = 7, PIN_M = 1.5;
+const MAX_AIM = 7 * Math.PI / 180;
+const HOOK_ACC = 340;
+const DOWN_SPEED = 35;
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const PIN_SPOTS = [];
+for (let k = 0; k < 4; k++)
+  for (let j = 0; j <= k; j++)
+    PIN_SPOTS.push({ x: CX + (j - k / 2) * PIN_SP, y: HEAD_Y - k * PIN_SP * 0.866 });
+
+// ===================== 사운드 =====================
+const sound = {
+  ctx: null, muted: false, lastClack: 0,
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
+    const len = c.sampleRate * 2;
+    this.noise = c.createBuffer(1, len, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = this.noise; src.loop = true;
+    this.rollFilter = c.createBiquadFilter(); this.rollFilter.type = 'lowpass'; this.rollFilter.frequency.value = 250;
+    this.rollGain = c.createGain(); this.rollGain.gain.value = 0;
+    src.connect(this.rollFilter).connect(this.rollGain).connect(this.master); src.start();
+  },
+  roll(level, freq) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.rollGain.gain.setTargetAtTime(level, t, 0.06);
+    this.rollFilter.frequency.setTargetAtTime(freq, t, 0.06);
+  },
+  clack(intensity) {
+    if (!this.ctx || this.muted) return;
+    const c = this.ctx, t = c.currentTime;
+    if (t - this.lastClack < 0.012) return;
+    this.lastClack = t;
+    const v = Math.min(1, intensity) * 0.55;
+    const src = c.createBufferSource(); src.buffer = this.noise;
+    src.playbackRate.value = 0.8 + Math.random() * 0.6;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600 + Math.random() * 1800; bp.Q.value = 1.4;
+    const g = c.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    src.connect(bp).connect(g).connect(this.master); src.start(t, Math.random()); src.stop(t + 0.16);
+    const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = 650 + Math.random() * 600;
+    const og = c.createGain(); og.gain.setValueAtTime(v * 0.5, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.08);
+  },
+  thud() {
+    if (!this.ctx || this.muted) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.3);
+    const g = c.createGain(); g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.36);
+  },
+  fanfare(notes) {
+    if (!this.ctx || this.muted) return;
+    const c = this.ctx, t0 = c.currentTime + 0.05;
+    notes.forEach((f, i) => {
+      const t = t0 + i * 0.1;
+      const o = c.createOscillator(); o.type = 'square'; o.frequency.value = f;
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.3);
+    });
+  },
+  toggle() {
+    this.muted = !this.muted;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.7;
+    return this.muted;
+  }
+};
+
+// ===================== 게임 상태 =====================
+let frames, cur, phase, phaseT, ball, pins, spin = 0, aimAngle = 0, power = 0;
+let rollTime = 0, settleT = 0, sweepT = 0, pendingResult = null;
+let message = null, trail = [], strikeStreak = 0, gutterBall = false;
+let best = 0;
+try { best = +(localStorage.getItem('bowling-best') || 0); } catch (e) {}
+function saveBest() { try { localStorage.setItem('bowling-best', best); } catch (e) {} }
+const keys = {};
+
+function newPins() {
+  pins = PIN_SPOTS.map(s => ({ x: s.x, y: s.y, vx: 0, vy: 0, down: false, removed: false, angle: 0, av: 0, atStart: true, alpha: 1 }));
+}
+function resetBall() {
+  ball = { x: ball ? ball.x : CX, y: BALL_START_Y, vx: 0, vy: 0, active: false, inGutter: false, rot: 0 };
+  trail = [];
+  gutterBall = false;
+}
+function newGame() {
+  frames = Array.from({ length: 10 }, () => []);
+  cur = 0; ball = null; strikeStreak = 0; message = null;
+  newPins(); resetBall();
+  setPhase('position');
+  updateScoreboard();
+}
+function setPhase(p) { phase = p; phaseT = 0; }
+
+// ===================== 점수 계산 =====================
+function computeScores() {
+  const rolls = [], starts = [];
+  for (let i = 0; i < 10; i++) { starts.push(rolls.length); rolls.push(...frames[i]); }
+  const out = []; let total = 0, broken = false;
+  for (let i = 0; i < 10; i++) {
+    const f = frames[i], s = starts[i];
+    let val = null;
+    if (f.length) {
+      if (i < 9) {
+        if (f[0] === 10) {
+          if (rolls[s + 1] !== undefined && rolls[s + 2] !== undefined) val = 10 + rolls[s + 1] + rolls[s + 2];
+        } else if (f.length === 2) {
+          if (f[0] + f[1] === 10) { if (rolls[s + 2] !== undefined) val = 10 + rolls[s + 2]; }
+          else val = f[0] + f[1];
+        }
+      } else {
+        const done = f.length === 3 || (f.length === 2 && f[0] + f[1] < 10);
+        if (done) val = f.reduce((a, b) => a + b, 0);
+      }
+    }
+    if (val === null || broken) { broken = true; out.push(null); }
+    else { total += val; out.push(total); }
+  }
+  return { cumulative: out, total };
+}
+function marks(i) {
+  const f = frames[i], m = [];
+  const sym = n => n === 0 ? '-' : String(n);
+  if (i < 9) {
+    if (f[0] === 10) return ['', 'X'];
+    if (f.length > 0) m.push(sym(f[0]));
+    if (f.length > 1) m.push(f[0] + f[1] === 10 ? '/' : sym(f[1]));
+    while (m.length < 2) m.push('');
+    return m;
+  }
+  if (f.length > 0) m.push(f[0] === 10 ? 'X' : sym(f[0]));
+  if (f.length > 1) {
+    if (f[0] === 10) m.push(f[1] === 10 ? 'X' : sym(f[1]));
+    else m.push(f[0] + f[1] === 10 ? '/' : sym(f[1]));
+  }
+  if (f.length > 2) {
+    const freshRack = (f[0] === 10 && f[1] === 10) || (f[0] !== 10 && f[0] + f[1] === 10);
+    if (freshRack) m.push(f[2] === 10 ? 'X' : sym(f[2]));
+    else m.push(f[1] + f[2] === 10 ? '/' : sym(f[2]));
+  }
+  while (m.length < 3) m.push('');
+  return m;
+}
+function updateScoreboard() {
+  const el = document.getElementById('score');
+  const { cumulative, total } = computeScores();
+  let html = '';
+  for (let i = 0; i < 10; i++) {
+    const cls = ['frame'];
+    if (i === 9) cls.push('f10');
+    if (i === cur && phase !== 'over') cls.push('current');
+    const spans = marks(i).map(t => `<span class="${t === 'X' ? 'x' : t === '/' ? 's' : ''}">${t}</span>`).join('');
+    html += `<div class="${cls.join(' ')}"><div class="num">${i + 1}</div><div class="rolls">${spans}</div><div class="total">${cumulative[i] ?? ''}</div></div>`;
+  }
+  html += `<div class="frame sum"><div class="num">합계</div><div class="total">${total}</div></div>`;
+  el.innerHTML = html;
+  document.getElementById('frameInfo').textContent = `${Math.min(cur + 1, 10)} / 10`;
+  document.getElementById('rollInfo').textContent = `${Math.min(frames[cur].length + 1, 3)}구`;
+  document.getElementById('curScore').textContent = total;
+  document.getElementById('bestScore').textContent = best;
+}
+
+// ===================== 투구 결과 처리 =====================
+function recordRoll(n) {
+  const f = frames[cur]; f.push(n);
+  let reset = false, next = false, over = false;
+  if (cur < 9) {
+    if ((f.length === 1 && n === 10) || f.length === 2) { next = true; reset = true; }
+  } else {
+    if (f.length === 1) { if (n === 10) reset = true; }
+    else if (f.length === 2) {
+      if (f[0] === 10) { if (n === 10) reset = true; }
+      else if (f[0] + f[1] === 10) reset = true;
+      else over = true;
+    } else over = true;
+  }
+  return { reset, next, over };
+}
+
+function endRoll() {
+  const standingAtStart = pins.filter(p => p.atStart).length;
+  const knocked = pins.filter(p => p.atStart && p.down).length;
+  const res = recordRoll(knocked);
+
+  if (standingAtStart === 10 && knocked === 10) {
+    strikeStreak++;
+    const names = ['STRIKE!', 'STRIKE!', 'DOUBLE!', 'TURKEY!', '4-BAGGER!', '5-BAGGER!'];
+    showMessage(strikeStreak >= 12 ? 'PERFECT!' : (names[strikeStreak] || `${strikeStreak}연속 스트라이크!`), '#ffcf3f', strikeStreak >= 2 ? '스트라이크 ' + strikeStreak + '연속' : '');
+    sound.fanfare([523, 659, 784, 1047]);
+  } else {
+    strikeStreak = 0;
+    if (knocked === standingAtStart && knocked > 0) {
+      showMessage('SPARE!', '#4dabf7'); sound.fanfare([659, 784, 988]);
+    } else if (knocked === 0) {
+      showMessage(gutterBall ? '거터...' : '미스', '#adb5bd');
+    } else {
+      showMessage(`${knocked}핀`, '#ffffff', standingAtStart === 10 && isSplit() ? '스플릿!' : '');
+    }
+  }
+  pendingResult = res;
+  updateScoreboard();
+  setPhase('sweep');
+}
+
+function isSplit() {
+  // 헤드핀이 쓰러지고, 남은 핀들이 서로 인접하지 않은 그룹으로 나뉘어 있으면 스플릿
+  const standing = pins.map((p, i) => ({ p, i })).filter(o => !o.p.down);
+  if (!pins[0].down || standing.length < 2) return false;
+  const seen = new Set([standing[0].i]); const stack = [standing[0]];
+  while (stack.length) {
+    const a = stack.pop();
+    for (const b of standing) {
+      if (seen.has(b.i)) continue;
+      const d = Math.hypot(PIN_SPOTS[a.i].x - PIN_SPOTS[b.i].x, PIN_SPOTS[a.i].y - PIN_SPOTS[b.i].y);
+      if (d < PIN_SP * 1.1) { seen.add(b.i); stack.push(b); }
+    }
+  }
+  return seen.size < standing.length;
+}
+
+function finishSweep() {
+  const res = pendingResult; pendingResult = null;
+  if (res.over) {
+    const { total } = computeScores();
+    if (total > best) { best = total; saveBest(); }
+    setPhase('over');
+    updateScoreboard();
+    return;
+  }
+  if (res.next) cur++;
+  if (res.reset) newPins();
+  else pins.forEach(p => {
+    if (p.down) { p.removed = true; p.atStart = false; }
+    else { p.vx = p.vy = 0; p.atStart = true; }
+  });
+  resetBall();
+  setPhase('position');
+  updateScoreboard();
+}
+
+function showMessage(text, color, sub = '') { message = { text, color, sub, t: 0 }; }
+
+// ===================== 물리 =====================
+function collide(a, b, ra, rb, ma, mb, e) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const d2 = dx * dx + dy * dy, rs = ra + rb;
+  if (d2 >= rs * rs || d2 === 0) return 0;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+  const overlap = rs - d, im = 1 / ma + 1 / mb;
+  a.x -= nx * overlap * (1 / ma) / im; a.y -= ny * overlap * (1 / ma) / im;
+  b.x += nx * overlap * (1 / mb) / im; b.y += ny * overlap * (1 / mb) / im;
+  const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (vn > 0) return 0;
+  const j = -(1 + e) * vn / im;
+  a.vx -= j * nx / ma; a.vy -= j * ny / ma;
+  b.vx += j * nx / mb; b.vy += j * ny / mb;
+  return j;
+}
+function knockDown(p) {
+  if (p.down) return;
+  p.down = true;
+  p.angle = Math.atan2(p.vy, p.vx) + (Math.random() - 0.5) * 0.8;
+  p.av = (Math.random() - 0.5) * 14;
+}
+function checkPinSpeed(p) {
+  if (!p.down && Math.hypot(p.vx, p.vy) > DOWN_SPEED) knockDown(p);
+}
+
+function physicsStep(dt) {
+  // 공
+  if (ball.active) {
+    if (!ball.inGutter) {
+      if (ball.y < HOOK_START_Y) {
+        const depth = Math.min(1, (HOOK_START_Y - ball.y) / 200);
+        ball.vx += spin * HOOK_ACC * depth * dt;
+      }
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+      if (ball.y > PIT_Y && (ball.x < LANE_L || ball.x > LANE_R)) {
+        ball.inGutter = true;
+        if (ball.y > HEAD_Y + 60) gutterBall = true;
+        ball.x = ball.x < CX ? LANE_L - GUT / 2 : LANE_R + GUT / 2;
+        ball.vx = 0;
+        sound.thud();
+      }
+    } else {
+      ball.y += ball.vy * dt;
+    }
+    const damp = Math.exp(-0.05 * dt);
+    ball.vx *= damp; ball.vy *= damp;
+    ball.rot += (spin * 6 + 2) * dt;
+    if (ball.y < PIT_Y - BALL_R || ball.y > H + 40) { ball.active = false; sound.thud(); }
+  }
+
+  // 핀
+  for (const p of pins) {
+    if (p.removed) continue;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const damp = Math.exp((p.down ? -1.1 : -9) * dt);
+    p.vx *= damp; p.vy *= damp;
+    p.angle += p.av * dt; p.av *= Math.exp(-2.5 * dt);
+    const wl = LANE_L - GUT + PIN_R, wr = LANE_R + GUT - PIN_R;
+    if (p.x < wl) { p.x = wl; p.vx = Math.abs(p.vx) * 0.5; sound.clack(Math.abs(p.vx) / 600); }
+    if (p.x > wr) { p.x = wr; p.vx = -Math.abs(p.vx) * 0.5; sound.clack(Math.abs(p.vx) / 600); }
+    if (p.x < LANE_L || p.x > LANE_R) knockDown(p);
+    if (p.y < PIT_Y) { knockDown(p); p.removed = true; }
+    if (p.y > FOUL_Y) { p.y = FOUL_Y; p.vy = -p.vy * 0.3; }
+  }
+
+  // 공-핀 충돌
+  if (ball.active && !ball.inGutter) {
+    for (const p of pins) {
+      if (p.removed) continue;
+      const j = collide(ball, p, BALL_R, PIN_R, BALL_M, PIN_M, 0.72);
+      if (j > 0) { checkPinSpeed(p); sound.clack(j / 1500); }
+    }
+  }
+  // 핀-핀 충돌
+  for (let i = 0; i < pins.length; i++) {
+    const a = pins[i]; if (a.removed) continue;
+    for (let k = i + 1; k < pins.length; k++) {
+      const b = pins[k]; if (b.removed) continue;
+      const j = collide(a, b, PIN_R, PIN_R, PIN_M, PIN_M, 0.8);
+      if (j > 0) { checkPinSpeed(a); checkPinSpeed(b); sound.clack(j / 600); }
+    }
+  }
+}
+
+// ===================== 입력 =====================
+function canvasPos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function clampBallX(x) { return Math.max(LANE_L + BALL_R, Math.min(LANE_R - BALL_R, x)); }
+
+function advance() {
+  sound.init();
+  if (sound.ctx && sound.ctx.state === 'suspended') sound.ctx.resume();
+  if (phase === 'position') setPhase('aim');
+  else if (phase === 'aim') setPhase('power');
+  else if (phase === 'power') throwBall();
+  else if (phase === 'over') newGame();
+}
+function throwBall() {
+  const speed = 520 + power * 640;
+  ball.vx = speed * Math.sin(aimAngle);
+  ball.vy = -speed * Math.cos(aimAngle);
+  ball.active = true;
+  rollTime = 0; settleT = 0;
+  setPhase('rolling');
+}
+
+canvas.addEventListener('pointermove', e => {
+  if (phase === 'position') ball.x = clampBallX(canvasPos(e).x);
+});
+canvas.addEventListener('pointerdown', e => {
+  if (phase === 'position') ball.x = clampBallX(canvasPos(e).x);
+  advance();
+});
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) advance(); }
+  if (e.code === 'KeyQ') changeSpin(-0.25);
+  if (e.code === 'KeyE') changeSpin(0.25);
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyR') newGame();
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function changeSpin(d) {
+  if (phase !== 'position' && phase !== 'aim' && phase !== 'power') return;
+  spin = Math.round(Math.max(-1, Math.min(1, spin + d)) * 4) / 4;
+  updateSpinUI();
+}
+function updateSpinUI() {
+  const fill = document.getElementById('spinFill');
+  if (spin >= 0) { fill.style.left = '50%'; fill.style.width = (spin * 50) + '%'; }
+  else { fill.style.left = (50 + spin * 50) + '%'; fill.style.width = (-spin * 50) + '%'; }
+  const lvl = Math.abs(spin) * 4;
+  document.getElementById('spinLabel').textContent =
+    spin === 0 ? '직구' : `${spin < 0 ? '왼쪽' : '오른쪽'} 훅 ${'●'.repeat(lvl)}${'○'.repeat(4 - lvl)}`;
+}
+function toggleMute() {
+  sound.init();
+  const m = sound.toggle();
+  document.getElementById('muteBtn').textContent = m ? '🔇 소리 꺼짐' : '🔊 소리 켜짐';
+}
+document.getElementById('spinL').onclick = () => changeSpin(-0.25);
+document.getElementById('spinR').onclick = () => changeSpin(0.25);
+document.getElementById('newGame').onclick = e => { e.target.blur(); newGame(); };
+document.getElementById('muteBtn').onclick = e => { e.target.blur(); toggleMute(); };
+
+// ===================== 업데이트 =====================
+function update(dt) {
+  phaseT += dt;
+  if (phase === 'position') {
+    const sp = 260 * dt;
+    if (keys.ArrowLeft || keys.KeyA) ball.x = clampBallX(ball.x - sp);
+    if (keys.ArrowRight || keys.KeyD) ball.x = clampBallX(ball.x + sp);
+  }
+  if (phase === 'aim') aimAngle = Math.sin(phaseT * 2.4) * MAX_AIM;
+  if (phase === 'power') power = (1 - Math.cos(phaseT * 3.2)) / 2;
+
+  if (phase === 'rolling' || phase === 'sweep') {
+    const sub = 12, h = dt / sub;
+    for (let i = 0; i < sub; i++) physicsStep(h);
+  }
+
+  if (phase === 'rolling') {
+    rollTime += dt;
+    if (ball.active && phaseT % 0.02 < dt) trail.push({ x: ball.x, y: ball.y });
+    if (trail.length > 40) trail.shift();
+    const pinsMoving = pins.some(p => !p.removed && Math.hypot(p.vx, p.vy) > 6);
+    if (!ball.active && !pinsMoving) settleT += dt; else settleT = 0;
+    if (settleT > 0.6 || rollTime > 8) endRoll();
+  }
+  if (phase === 'sweep') {
+    pins.forEach(p => { if (p.down) p.alpha = Math.max(0.25, p.alpha - dt * 0.6); });
+    if (phaseT > 1.5) finishSweep();
+  }
+
+  // 굴러가는 소리
+  if (ball.active) {
+    const s = Math.hypot(ball.vx, ball.vy);
+    sound.roll(Math.min(0.5, s / 2400), ball.inGutter ? 160 : 260);
+  } else sound.roll(0, 200);
+
+  if (message) { message.t += dt; if (message.t > 2) message = null; }
+}
+
+// ===================== 렌더링 =====================
+function drawLane() {
+  // 배경
+  const bg = ctx.createLinearGradient(0, 0, W, 0);
+  bg.addColorStop(0, '#141826'); bg.addColorStop(0.5, '#1c2133'); bg.addColorStop(1, '#141826');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // 거터
+  for (const gx of [LANE_L - GUT, LANE_R]) {
+    const g = ctx.createLinearGradient(gx, 0, gx + GUT, 0);
+    g.addColorStop(0, '#3a3f4f'); g.addColorStop(0.5, '#1e2230'); g.addColorStop(1, '#3a3f4f');
+    ctx.fillStyle = g; ctx.fillRect(gx, PIT_Y, GUT, FOUL_Y - PIT_Y);
+  }
+  // 사이드 캡
+  ctx.fillStyle = '#5a6078';
+  ctx.fillRect(LANE_L - GUT - 6, PIT_Y, 6, FOUL_Y - PIT_Y);
+  ctx.fillRect(LANE_R + GUT, PIT_Y, 6, FOUL_Y - PIT_Y);
+
+  // 레인 나무
+  const wood = ctx.createLinearGradient(0, PIT_Y, 0, FOUL_Y);
+  wood.addColorStop(0, '#f0d3a2'); wood.addColorStop(0.35, '#e2b77d'); wood.addColorStop(1, '#d6a565');
+  ctx.fillStyle = wood; ctx.fillRect(LANE_L, PIT_Y, LANE_R - LANE_L, FOUL_Y - PIT_Y);
+  const bw = (LANE_R - LANE_L) / 39;
+  for (let i = 0; i < 39; i++) {
+    if (i % 2) { ctx.fillStyle = 'rgba(120,70,20,0.06)'; ctx.fillRect(LANE_L + i * bw, PIT_Y, bw, FOUL_Y - PIT_Y); }
+    ctx.fillStyle = 'rgba(90,50,10,0.12)'; ctx.fillRect(LANE_L + i * bw, PIT_Y, 1, FOUL_Y - PIT_Y);
+  }
+  // 핀 덱
+  ctx.fillStyle = 'rgba(255,240,215,0.25)';
+  ctx.fillRect(LANE_L, PIT_Y, LANE_R - LANE_L, HEAD_Y + 30 - PIT_Y);
+  // 오일 광택
+  const sheen = ctx.createLinearGradient(LANE_L, 0, LANE_R, 0);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0.12)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen; ctx.fillRect(LANE_L, HEAD_Y + 30, LANE_R - LANE_L, FOUL_Y - HEAD_Y - 30);
+
+  // 화살표
+  ctx.fillStyle = '#7a3b10';
+  for (let i = 1; i <= 7; i++) {
+    const x = LANE_L + i * 5 * bw - bw / 2;
+    const y = 590 - Math.abs(4 - i) * 14;
+    ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x - 5, y + 6); ctx.lineTo(x + 5, y + 6); ctx.closePath(); ctx.fill();
+  }
+  // 도트
+  for (const i of [3, 5, 8, 11, 14, 25, 28, 31, 34, 36]) {
+    ctx.beginPath(); ctx.arc(LANE_L + i * bw - bw / 2, 710, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // 핀 스팟
+  ctx.fillStyle = 'rgba(120,60,20,0.35)';
+  for (const s of PIN_SPOTS) { ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, Math.PI * 2); ctx.fill(); }
+
+  // 피트
+  const pit = ctx.createLinearGradient(0, 0, 0, PIT_Y + 10);
+  pit.addColorStop(0, '#000'); pit.addColorStop(1, '#0a0b12');
+  ctx.fillStyle = pit; ctx.fillRect(LANE_L - GUT - 6, 0, LANE_R - LANE_L + 2 * GUT + 12, PIT_Y);
+
+  // 어프로치
+  const ap = ctx.createLinearGradient(0, FOUL_Y, 0, H);
+  ap.addColorStop(0, '#d9b37c'); ap.addColorStop(1, '#b8915c');
+  ctx.fillStyle = ap; ctx.fillRect(LANE_L - GUT - 6, FOUL_Y, LANE_R - LANE_L + 2 * GUT + 12, H - FOUL_Y);
+  ctx.fillStyle = 'rgba(90,50,10,0.12)';
+  for (let i = 0; i < 39; i++) ctx.fillRect(LANE_L + i * bw, FOUL_Y, 1, H - FOUL_Y);
+  ctx.fillStyle = '#7a3b10';
+  for (const i of [3, 5, 8, 11, 14, 20, 25, 28, 31, 34, 36]) {
+    ctx.beginPath(); ctx.arc(LANE_L + i * bw - bw / 2, 870, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // 파울 라인
+  ctx.fillStyle = '#c92a2a'; ctx.fillRect(LANE_L - GUT - 6, FOUL_Y - 2, LANE_R - LANE_L + 2 * GUT + 12, 4);
+}
+
+function drawPin(p) {
+  if (p.removed) return;
+  ctx.save();
+  ctx.globalAlpha = p.alpha;
+  ctx.translate(p.x, p.y);
+  if (!p.down) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(3, 4, PIN_R, PIN_R * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, PIN_R);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#eceff4'); g.addColorStop(1, '#b8bfcc');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, PIN_R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d6202b'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, 0, PIN_R * 0.58, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, PIN_R * 0.35, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.rotate(p.angle);
+    const L = PIN_R * 2.8, Wd = PIN_R * 0.95;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(2, 3, L / 2, Wd, 0, 0, Math.PI * 2); ctx.fill();
+    // 몸통 (넓은 쪽) + 목 + 머리
+    ctx.fillStyle = '#f1f3f7';
+    ctx.beginPath(); ctx.ellipse(-L * 0.15, 0, L * 0.32, Wd, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(0, -Wd * 0.45, L * 0.3, Wd * 0.9);
+    ctx.beginPath(); ctx.ellipse(L * 0.33, 0, Wd * 0.6, Wd * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d6202b';
+    ctx.fillRect(L * 0.08, -Wd * 0.47, 2.5, Wd * 0.94);
+    ctx.fillRect(L * 0.16, -Wd * 0.47, 2.5, Wd * 0.94);
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(-L * 0.15, 0, L * 0.32, Wd, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBall() {
+  // 궤적
+  for (let i = 0; i < trail.length; i++) {
+    ctx.fillStyle = `rgba(120,160,255,${(i / trail.length) * 0.25})`;
+    ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, BALL_R * (0.4 + 0.5 * i / trail.length), 0, Math.PI * 2); ctx.fill();
+  }
+  if (!ball.active && (phase === 'rolling' || phase === 'sweep')) return;
+  ctx.save();
+  ctx.translate(ball.x, ball.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(4, 5, BALL_R, BALL_R * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createRadialGradient(-6, -6, 2, 0, 0, BALL_R);
+  g.addColorStop(0, '#8fa8ff'); g.addColorStop(0.35, '#3b5bdb'); g.addColorStop(1, '#0f1a4d');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, BALL_R, 0, Math.PI * 2); ctx.fill();
+  // 마블 무늬
+  ctx.save(); ctx.clip();
+  ctx.rotate(ball.rot);
+  ctx.strokeStyle = 'rgba(218,119,242,0.35)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-BALL_R, -4); ctx.bezierCurveTo(-5, -14, 5, 10, BALL_R, 2); ctx.stroke();
+  // 손가락 구멍
+  ctx.fillStyle = '#0a0f2a';
+  [[0, -7, 2.8], [-4, 3, 2.4], [4, 3, 2.4]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath(); ctx.ellipse(-6, -7, 5, 3, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function predictPath(angle, pw) {
+  const pts = []; const speed = 520 + pw * 640;
+  let x = ball.x, y = ball.y, vx = speed * Math.sin(angle), vy = -speed * Math.cos(angle);
+  const h = 1 / 120;
+  for (let i = 0; i < 400 && y > 400; i++) {
+    if (y < HOOK_START_Y) vx += spin * HOOK_ACC * Math.min(1, (HOOK_START_Y - y) / 200) * h;
+    x += vx * h; y += vy * h;
+    if (i % 4 === 0) pts.push({ x, y });
+    if (x < LANE_L || x > LANE_R) break;
+  }
+  return pts;
+}
+
+function drawAimUI() {
+  if (phase === 'position') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.setLineDash([6, 8]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(ball.x, ball.y - BALL_R - 4); ctx.lineTo(ball.x, FOUL_Y - 120); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.beginPath(); ctx.moveTo(ball.x - BALL_R - 14, ball.y); ctx.lineTo(ball.x - BALL_R - 6, ball.y - 6); ctx.lineTo(ball.x - BALL_R - 6, ball.y + 6); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(ball.x + BALL_R + 14, ball.y); ctx.lineTo(ball.x + BALL_R + 6, ball.y - 6); ctx.lineTo(ball.x + BALL_R + 6, ball.y + 6); ctx.fill();
+  }
+  if (phase === 'aim' || phase === 'power') {
+    const pts = predictPath(aimAngle, phase === 'power' ? power : 0.6);
+    pts.forEach((p, i) => {
+      ctx.fillStyle = `rgba(255,220,80,${0.8 - i / pts.length * 0.7})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(aimAngle);
+    ctx.strokeStyle = phase === 'aim' ? '#ffd43b' : 'rgba(255,212,59,0.6)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, -BALL_R - 4); ctx.lineTo(0, -BALL_R - 70); ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath(); ctx.moveTo(0, -BALL_R - 84); ctx.lineTo(-8, -BALL_R - 68); ctx.lineTo(8, -BALL_R - 68); ctx.fill();
+    ctx.restore();
+  }
+  if (phase === 'power') {
+    const x = 478, y0 = 560, hgt = 280, w = 26;
+    ctx.fillStyle = '#0e1120'; ctx.fillRect(x - 3, y0 - 3, w + 6, hgt + 6);
+    const g = ctx.createLinearGradient(0, y0 + hgt, 0, y0);
+    g.addColorStop(0, '#40c057'); g.addColorStop(0.6, '#fab005'); g.addColorStop(1, '#fa5252');
+    ctx.fillStyle = g; ctx.fillRect(x, y0 + hgt * (1 - power), w, hgt * power);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(x, y0, w, hgt);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('POWER', x + w / 2, y0 - 10);
+    ctx.fillText(Math.round(power * 100) + '%', x + w / 2, y0 + hgt + 20);
+  }
+  if (spin !== 0 && phase !== 'rolling' && phase !== 'sweep' && phase !== 'over') {
+    ctx.save(); ctx.translate(ball.x, ball.y);
+    ctx.strokeStyle = '#da77f2'; ctx.lineWidth = 2.5;
+    const dir = Math.sign(spin);
+    ctx.beginPath(); ctx.arc(0, 0, BALL_R + 9, -Math.PI / 2 - dir * 0.2, -Math.PI / 2 - dir * (0.2 + Math.abs(spin) * 1.6), dir > 0); ctx.stroke();
+    ctx.restore();
+  }
+  // 안내 문구
+  const hints = { position: '① 위치를 정하고 클릭', aim: '② 조준선을 클릭으로 고정', power: '③ 파워를 클릭으로 결정!' };
+  if (hints[phase]) {
+    ctx.fillStyle = 'rgba(10,12,20,0.75)'; ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(hints[phase], W / 2, H - 11);
+  }
+}
+
+function drawMessage() {
+  if (!message) return;
+  const t = message.t;
+  const scale = t < 0.25 ? 0.5 + t * 2.6 : t < 0.35 ? 1.15 - (t - 0.25) * 1.5 : 1;
+  const alpha = t > 1.6 ? Math.max(0, 1 - (t - 1.6) / 0.4) : 1;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.translate(W / 2, 420); ctx.scale(scale, scale);
+  ctx.font = 'bold 56px "Segoe UI", "Malgun Gothic", sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(message.text, 0, 0);
+  ctx.fillStyle = message.color; ctx.fillText(message.text, 0, 0);
+  if (message.sub) {
+    ctx.font = 'bold 24px "Malgun Gothic", sans-serif'; ctx.lineWidth = 5;
+    ctx.strokeText(message.sub, 0, 40); ctx.fillStyle = '#fff'; ctx.fillText(message.sub, 0, 40);
+  }
+  ctx.restore();
+}
+
+function drawGameOver() {
+  if (phase !== 'over') return;
+  const { total } = computeScores();
+  ctx.fillStyle = 'rgba(8,10,18,0.78)'; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#ffcf3f';
+  ctx.font = 'bold 44px "Malgun Gothic", sans-serif'; ctx.fillText('게임 종료', W / 2, 340);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 90px "Segoe UI", sans-serif'; ctx.fillText(total, W / 2, 450);
+  ctx.font = '20px "Malgun Gothic", sans-serif'; ctx.fillStyle = '#c7cde0';
+  const grade = total === 300 ? '퍼펙트 게임!! 🏆' : total >= 200 ? '프로급 실력!' : total >= 150 ? '훌륭해요!' : total >= 100 ? '좋은 게임이었어요' : '다음엔 더 잘할 수 있어요';
+  ctx.fillText(grade, W / 2, 500);
+  if (total >= best && total > 0) { ctx.fillStyle = '#ffcf3f'; ctx.fillText('★ 최고 기록 ★', W / 2, 535); }
+  ctx.fillStyle = '#fff'; ctx.fillText('클릭하여 새 게임 시작', W / 2, 600);
+}
+
+function render() {
+  drawLane();
+  pins.filter(p => p.down).forEach(drawPin);
+  pins.filter(p => !p.down).forEach(drawPin);
+  drawBall();
+  drawAimUI();
+  drawMessage();
+  drawGameOver();
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+
+newGame();
+updateSpinUI();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

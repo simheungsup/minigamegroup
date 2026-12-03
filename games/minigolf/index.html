@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니 골프</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #24442f 0%, #0f1a14 70%);
+    color: #e8ecf5; font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    user-select: none;
+    --ar: 1.6; --maxw: 960px;
+  }
+  h1 { margin: 10px 0 6px; font-size: 22px; letter-spacing: 2px; }
+  #score { display: flex; gap: 3px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+  .frame { width: 46px; background: #f6f2e8; color: #1a1d29; border-radius: 4px; overflow: hidden; border: 2px solid transparent; text-align: center; }
+  .frame.current { border-color: #ffcf3f; box-shadow: 0 0 10px #ffcf3f88; }
+  .frame .num { background: #2d4a36; color: #d3e6d8; font-size: 11px; padding: 1px 0; }
+  .frame .par { font-size: 11px; color: #6b6656; border-bottom: 1px solid #c9c2b0; }
+  .frame .total { height: 24px; font-weight: 800; font-size: 16px; line-height: 24px; }
+  .frame .total.under { color: #d6336c; } .frame .total.over { color: #1c7ed6; }
+  .frame.sum { width: 64px; background: #ffcf3f; }
+  main { display: flex; gap: 16px; align-items: flex-start; padding: 0 12px 16px; }
+  canvas {
+    width: min(var(--maxw), calc((100vh - 130px) * var(--ar)), calc(100vw - 290px));
+    height: auto; aspect-ratio: var(--ar);
+    border-radius: 10px; box-shadow: 0 10px 40px #0009; cursor: crosshair; touch-action: none; display: block;
+  }
+  aside { width: 230px; display: flex; flex-direction: column; gap: 12px; flex: none; }
+  .card { background: #1a2a20cc; border: 1px solid #335c40; border-radius: 10px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; color: #ffcf3f; }
+  .stat { display: flex; justify-content: space-between; font-size: 14px; margin: 4px 0; }
+  .stat b { font-size: 16px; }
+  button {
+    background: #35644a; color: #fff; border: none; border-radius: 6px; padding: 8px 10px;
+    font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: #437d5c; }
+  button.primary { background: #e8590c; width: 100%; }
+  button.primary:hover { background: #fd7e14; }
+  ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: #c7d6cc; }
+  kbd { background: #0e1a12; border: 1px solid #446e52; border-radius: 3px; padding: 0 4px; font-size: 12px; }
+  .home-link { position: fixed; top: 10px; left: 12px; z-index: 10; color: #e8ecf5; text-decoration: none; background: #1a2a20cc; border: 1px solid #335c40; border-radius: 8px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
+  .home-link:hover { background: #35644a; }
+  .home-link:focus-visible, button:focus-visible { outline: 3px solid #ffcf3f; outline-offset: 2px; }
+  @media (max-width: 860px) {
+    main { flex-direction: column; align-items: center; }
+    canvas { width: min(var(--maxw), 95vw); }
+    aside { width: min(560px, 95vw); }
+    .frame { width: 34px; } .frame.sum { width: 44px; }
+  }
+</style>
+</head>
+<body>
+<a class="home-link" href="../../index.html">← 홈</a>
+<h1>⛳ MINI GOLF</h1>
+<div id="score"></div>
+<main>
+  <canvas id="c" width="800" height="500"></canvas>
+  <aside>
+    <div class="card">
+      <h3>게임 정보</h3>
+      <div class="stat"><span>홀</span><b id="holeInfo">1 / 9</b></div>
+      <div class="stat"><span>파</span><b id="parInfo">2</b></div>
+      <div class="stat"><span>이번 홀 타수</span><b id="strokeInfo">0</b></div>
+      <div class="stat"><span>총 타수</span><b id="totalInfo">0</b></div>
+      <div class="stat"><span>최고 기록</span><b id="bestInfo">-</b></div>
+    </div>
+    <div class="card">
+      <h3>조작법</h3>
+      <ul>
+        <li>화면 아무 곳이나 누른 채 <b>뒤로 당기기</b></li>
+        <li>화살표 방향으로, 당긴 만큼 세게 날아감</li>
+        <li>놓으면 샷! <kbd>Esc</kbd>로 취소</li>
+        <li>모래는 느려지고, 물에 빠지면 <b>1벌타</b></li>
+        <li>한 홀 최대 8타</li>
+        <li><kbd>M</kbd> 소리 · <kbd>R</kbd> 새 게임</li>
+      </ul>
+    </div>
+    <button class="primary" id="newGame">새 게임</button>
+    <button id="muteBtn">🔊 소리 켜짐</button>
+  </aside>
+</main>
+
+<script>
+(() => {
+const W = 800, H = 500;
+const L = 40, T = 40, R = 760, B = 460;
+const BALL_R = 7, CUP_R = 12, MAX_PULL = 170, MAX_SPEED = 1050, MAX_STROKES = 8;
+const BEST_KEY = 'minigolf-best';
+
+// 홀 데이터: walls/sand/water = [x, y, w, h]
+const HOLES = [
+  { par: 2, start: [120, 250], cup: [680, 250], walls: [], sand: [], water: [] },
+  { par: 3, start: [120, 110], cup: [680, 110], walls: [[380, 40, 40, 290]], sand: [], water: [] },
+  { par: 3, start: [130, 400], cup: [670, 100], walls: [[260, 40, 30, 300], [510, 160, 30, 300]], sand: [], water: [] },
+  { par: 2, start: [120, 250], cup: [680, 250], walls: [[400, 40, 20, 100], [400, 360, 20, 100]], sand: [[300, 170, 220, 160]], water: [] },
+  { par: 3, start: [120, 400], cup: [680, 110], walls: [[560, 40, 25, 250]], sand: [], water: [[300, 40, 120, 300]] },
+  { par: 2, start: [110, 250], cup: [690, 250], walls: [[250, 120, 40, 40], [250, 340, 40, 40], [380, 230, 40, 40], [510, 120, 40, 40], [510, 340, 40, 40]], sand: [], water: [] },
+  { par: 3, start: [120, 400], cup: [660, 100], walls: [[40, 40, 500, 280]], sand: [[600, 330, 160, 130]], water: [] },
+  { par: 2, start: [110, 250], cup: [690, 250], walls: [], sand: [], water: [[200, 40, 400, 170], [200, 290, 400, 170]] },
+  { par: 4, start: [110, 410], cup: [680, 110], walls: [[200, 40, 25, 320], [360, 140, 25, 320], [520, 40, 25, 320]], sand: [[600, 360, 160, 100]], water: [[385, 200, 70, 60]] },
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// ===================== 사운드 =====================
+const sound = {
+  ctx: null, muted: false,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.6; this.master.connect(c.destination);
+    this.buf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const d = this.buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  },
+  tone(f, dur = 0.12, type = 'sine', vol = 0.3, f2 = null, delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay;
+    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur = 0.1, freq = 1500, vol = 0.3, type = 'bandpass', q = 1, delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay;
+    const s = c.createBufferSource(); s.buffer = this.buf;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  },
+  fanfare(notes, step = 0.1) { notes.forEach((f, i) => this.tone(f, 0.25, 'square', 0.08, null, 0.03 + i * step)); },
+  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.6; return this.muted; }
+};
+
+// ===================== 상태 =====================
+let holeIdx, hole, strokes, scores, ball, phase, phaseT, drag = null, message = null, shotFrom, sinkAnim = 0, ballSunk = false;
+let best = null;
+try { const v = localStorage.getItem(BEST_KEY); if (v) best = +v; } catch (e) {}
+
+function newGame() {
+  scores = []; holeIdx = 0; message = null;
+  loadHole();
+}
+function loadHole() {
+  hole = HOLES[holeIdx];
+  strokes = 0; drag = null; sinkAnim = 0;
+  ball = { x: hole.start[0], y: hole.start[1], vx: 0, vy: 0 };
+  shotFrom = { x: ball.x, y: ball.y };
+  setPhase('aim');
+  showMessage(`HOLE ${holeIdx + 1}`, '#ffffff', `PAR ${hole.par}`);
+  updateUI();
+}
+function setPhase(p) { phase = p; phaseT = 0; }
+function showMessage(text, color, sub = '') { message = { text, color, sub, t: 0 }; }
+function total() { return scores.reduce((a, b) => a + b, 0); }
+function parSoFar() { return HOLES.slice(0, scores.length).reduce((a, h) => a + h.par, 0); }
+
+function updateUI() {
+  let html = '';
+  for (let i = 0; i < HOLES.length; i++) {
+    const s = scores[i];
+    const cls = s === undefined ? '' : s < HOLES[i].par ? 'under' : s > HOLES[i].par ? 'over' : '';
+    html += `<div class="frame${i === holeIdx && phase !== 'over' ? ' current' : ''}"><div class="num">${i + 1}</div><div class="par">파 ${HOLES[i].par}</div><div class="total ${cls}">${s ?? (i === holeIdx && phase !== 'over' && strokes ? strokes : '')}</div></div>`;
+  }
+  const diff = total() - parSoFar();
+  html += `<div class="frame sum"><div class="num">합계</div><div class="par">${scores.length ? (diff > 0 ? '+' + diff : diff === 0 ? 'E' : diff) : '&nbsp;'}</div><div class="total">${total()}</div></div>`;
+  document.getElementById('score').innerHTML = html;
+  document.getElementById('holeInfo').textContent = `${Math.min(holeIdx + 1, 9)} / 9`;
+  document.getElementById('parInfo').textContent = hole.par;
+  document.getElementById('strokeInfo').textContent = strokes;
+  document.getElementById('totalInfo').textContent = total() + (phase === 'over' ? '' : strokes);
+  document.getElementById('bestInfo').textContent = best ? best + '타' : '-';
+}
+
+// ===================== 물리 =====================
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const inRect = (x, y, [rx, ry, rw, rh]) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+
+function bounce(speed) {
+  if (speed > 40) sound.tone(300 + Math.random() * 80, 0.06, 'triangle', Math.min(0.35, speed / 2500));
+}
+function collideRect(b, [x, y, w, h], e) {
+  const cx = clamp(b.x, x, x + w), cy = clamp(b.y, y, y + h);
+  const dx = b.x - cx, dy = b.y - cy, d2 = dx * dx + dy * dy;
+  if (d2 >= BALL_R * BALL_R) return;
+  let nx, ny;
+  if (d2 === 0) {
+    const pens = [b.x - x, x + w - b.x, b.y - y, y + h - b.y], m = Math.min(...pens);
+    if (m === pens[0]) { nx = -1; ny = 0; b.x = x - BALL_R; }
+    else if (m === pens[1]) { nx = 1; ny = 0; b.x = x + w + BALL_R; }
+    else if (m === pens[2]) { nx = 0; ny = -1; b.y = y - BALL_R; }
+    else { nx = 0; ny = 1; b.y = y + h + BALL_R; }
+  } else {
+    const d = Math.sqrt(d2); nx = dx / d; ny = dy / d;
+    b.x = cx + nx * BALL_R; b.y = cy + ny * BALL_R;
+  }
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) { b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny; bounce(-vn); }
+}
+
+function stepBall(h) {
+  const inSand = hole.sand.some(r => inRect(ball.x, ball.y, r));
+  const damp = Math.exp(-(inSand ? 3.4 : 0.85) * h);
+  ball.vx *= damp; ball.vy *= damp;
+  let sp = Math.hypot(ball.vx, ball.vy);
+  if (sp > 0) { const dec = Math.min(sp, (inSand ? 120 : 28) * h); ball.vx -= ball.vx / sp * dec; ball.vy -= ball.vy / sp * dec; }
+  ball.x += ball.vx * h; ball.y += ball.vy * h;
+
+  const E = 0.72;
+  if (ball.x < L + BALL_R) { ball.x = L + BALL_R; if (ball.vx < 0) { bounce(-ball.vx); ball.vx = -ball.vx * E; } }
+  if (ball.x > R - BALL_R) { ball.x = R - BALL_R; if (ball.vx > 0) { bounce(ball.vx); ball.vx = -ball.vx * E; } }
+  if (ball.y < T + BALL_R) { ball.y = T + BALL_R; if (ball.vy < 0) { bounce(-ball.vy); ball.vy = -ball.vy * E; } }
+  if (ball.y > B - BALL_R) { ball.y = B - BALL_R; if (ball.vy > 0) { bounce(ball.vy); ball.vy = -ball.vy * E; } }
+  for (const r of hole.walls) collideRect(ball, r, E);
+
+  // 홀컵
+  const dx = hole.cup[0] - ball.x, dy = hole.cup[1] - ball.y, d = Math.hypot(dx, dy);
+  sp = Math.hypot(ball.vx, ball.vy);
+  if (d < CUP_R) {
+    if (sp < 380) return 'sink';
+    ball.vx += dx / (d || 1) * 1100 * h; ball.vy += dy / (d || 1) * 1100 * h;   // 컵 가장자리에 걸려 휘어짐
+  } else if (d < CUP_R + 7) {
+    ball.vx += dx / d * 260 * h; ball.vy += dy / d * 260 * h;
+  }
+  // 물
+  if (hole.water.some(r => inRect(ball.x, ball.y, r))) return 'water';
+  return null;
+}
+
+// ===================== 진행 =====================
+function shoot(px, py) {
+  const pull = Math.min(MAX_PULL, Math.hypot(px, py));
+  if (pull < 8) return;
+  const p = pull / MAX_PULL, sp = Math.pow(p, 1.15) * MAX_SPEED;
+  ball.vx = px / Math.hypot(px, py) * sp; ball.vy = py / Math.hypot(px, py) * sp;
+  shotFrom = { x: ball.x, y: ball.y };
+  strokes++;
+  sound.noise(0.05, 2500, 0.25 + p * 0.3, 'bandpass', 2); sound.tone(900, 0.04, 'triangle', 0.15);
+  setPhase('rolling');
+  updateUI();
+}
+
+function holeName(s, par) {
+  if (s === 1) return ['홀인원!!', '#ffcf3f'];
+  const d = s - par;
+  return ({ '-3': ['앨버트로스!', '#ffcf3f'], '-2': ['이글!', '#ffcf3f'], '-1': ['버디!', '#ff8fab'], '0': ['파', '#ffffff'], '1': ['보기', '#a5d8ff'], '2': ['더블 보기', '#a5d8ff'] })[d] || [`+${d}`, '#adb5bd'];
+}
+
+function finishHole(sunk) {
+  scores.push(strokes);
+  ballSunk = sunk;
+  if (sunk) {
+    const [txt, col] = holeName(strokes, hole.par);
+    showMessage(txt, col, `${strokes}타`);
+    if (strokes < hole.par) sound.fanfare([523, 659, 784, 1047]); else sound.fanfare([659, 784], 0.12);
+  } else showMessage('최대 타수', '#adb5bd', `${MAX_STROKES}타로 기록`);
+  setPhase('sunk');
+  updateUI();
+}
+
+function nextHole() {
+  if (holeIdx >= HOLES.length - 1) {
+    const t = total();
+    if (!best || t < best) { best = t; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+    setPhase('over'); updateUI();
+    return;
+  }
+  holeIdx++; loadHole();
+}
+
+function update(dt) {
+  phaseT += dt;
+  if (message) { message.t += dt; if (message.t > 1.8) message = null; }
+  if (phase === 'rolling') {
+    const sub = 10, h = dt / sub;
+    for (let i = 0; i < sub; i++) {
+      const r = stepBall(h);
+      if (r === 'sink') {
+        sinkAnim = 0; ball.vx = ball.vy = 0;
+        sound.tone(1200, 0.08, 'triangle', 0.3); sound.tone(900, 0.1, 'triangle', 0.25, null, 0.08); sound.tone(700, 0.12, 'triangle', 0.2, null, 0.17);
+        finishHole(true); return;
+      }
+      if (r === 'water') {
+        strokes++;
+        sound.noise(0.5, 600, 0.5, 'lowpass', 1); sound.tone(300, 0.3, 'sine', 0.2, 90);
+        showMessage('퐁당!', '#74c0fc', '1벌타 · 원래 자리에서 다시');
+        ball.x = shotFrom.x; ball.y = shotFrom.y; ball.vx = ball.vy = 0;
+        updateUI();
+        if (strokes >= MAX_STROKES) { finishHole(false); return; }
+        setPhase('aim'); return;
+      }
+    }
+    if (Math.hypot(ball.vx, ball.vy) < 6) {
+      ball.vx = ball.vy = 0;
+      if (strokes >= MAX_STROKES) finishHole(false);
+      else setPhase('aim');
+    }
+  }
+  if (phase === 'sunk') {
+    sinkAnim = Math.min(1, sinkAnim + dt * 4);
+    if (phaseT > 1.9) nextHole();
+  }
+}
+
+// ===================== 입력 =====================
+function canvasPos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+canvas.addEventListener('pointerdown', e => {
+  sound.init();
+  if (phase === 'over') { newGame(); return; }
+  if (phase !== 'aim') return;
+  const p = canvasPos(e);
+  drag = { sx: p.x, sy: p.y, x: p.x, y: p.y };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = canvasPos(e); drag.x = p.x; drag.y = p.y;
+});
+canvas.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (phase === 'aim') shoot(d.sx - d.x, d.sy - d.y);
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape') drag = null;
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyR') newGame();
+});
+function toggleMute() {
+  sound.init();
+  document.getElementById('muteBtn').textContent = sound.toggle() ? '🔇 소리 꺼짐' : '🔊 소리 켜짐';
+}
+document.getElementById('newGame').onclick = e => { e.target.blur(); newGame(); };
+document.getElementById('muteBtn').onclick = e => { e.target.blur(); toggleMute(); };
+
+// ===================== 렌더링 =====================
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function hash(n) { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); }
+
+function drawCourse() {
+  ctx.fillStyle = '#122218'; ctx.fillRect(0, 0, W, H);
+  // 나무 테두리
+  ctx.fillStyle = '#7a4a1a'; rr(L - 14, T - 14, R - L + 28, B - T + 28, 14); ctx.fill();
+  ctx.fillStyle = '#9a6128'; rr(L - 10, T - 10, R - L + 20, B - T + 20, 10); ctx.fill();
+  // 잔디
+  const g = ctx.createLinearGradient(0, T, 0, B);
+  g.addColorStop(0, '#4cb465'); g.addColorStop(1, '#3a9a52');
+  ctx.fillStyle = g; ctx.fillRect(L, T, R - L, B - T);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let x = L; x < R; x += 80) ctx.fillRect(x, T, 40, B - T);
+
+  // 모래
+  for (const [x, y, w, h] of hole.sand) {
+    ctx.fillStyle = '#e9d29a'; rr(x, y, w, h, 18); ctx.fill();
+    ctx.fillStyle = 'rgba(160,120,50,0.35)';
+    for (let i = 0; i < w * h / 180; i++) { ctx.fillRect(x + 6 + hash(i + x) * (w - 12), y + 6 + hash(i * 3.1 + y) * (h - 12), 2, 2); }
+  }
+  // 물
+  for (const [x, y, w, h] of hole.water) {
+    ctx.fillStyle = '#2b78c9'; rr(x, y, w, h, 10); ctx.fill();
+    ctx.save(); rr(x, y, w, h, 10); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+    const t = performance.now() / 1000;
+    for (let yy = y + 14; yy < y + h; yy += 22) {
+      ctx.beginPath();
+      for (let xx = x; xx <= x + w; xx += 8) ctx.lineTo(xx, yy + Math.sin(xx / 18 + t * 2 + yy) * 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 벽
+  for (const [x, y, w, h] of hole.walls) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 4, y + 5, w, h);
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#a8743f'; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+  }
+  // 티 마크
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.arc(hole.start[0], hole.start[1], 13, 0, Math.PI * 2); ctx.fill();
+  // 컵 + 깃발
+  const [cx, cy] = hole.cup;
+  ctx.fillStyle = '#2d7d40'; ctx.beginPath(); ctx.arc(cx, cy, CUP_R + 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(cx, cy, CUP_R, 0, Math.PI * 2); ctx.fill();
+  const near = Math.hypot(ball.x - cx, ball.y - cy) < 60;
+  ctx.globalAlpha = near ? 0.35 : 1;
+  ctx.strokeStyle = '#eee'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 44); ctx.stroke();
+  ctx.fillStyle = '#e03131';
+  ctx.beginPath(); ctx.moveTo(cx, cy - 44); ctx.lineTo(cx + 24, cy - 36); ctx.lineTo(cx, cy - 28); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(holeIdx + 1, cx + 8, cy - 33);
+  ctx.globalAlpha = 1;
+}
+
+function drawBall() {
+  let r = BALL_R, x = ball.x, y = ball.y;
+  if (phase === 'sunk') {
+    if (ballSunk && sinkAnim > 0) {
+      x += (hole.cup[0] - x) * sinkAnim; y += (hole.cup[1] - y) * sinkAnim; r *= 1 - sinkAnim * 0.6;
+      if (sinkAnim >= 1) return;
+    }
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 2.5, y + 3, r, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createRadialGradient(x - 2, y - 2, 1, x, y, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#c9ced6');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawAim() {
+  if (phase !== 'aim') return;
+  if (!drag) {
+    // 대기 표시
+    const pulse = 1 + Math.sin(phaseT * 4) * 0.15;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, (BALL_R + 9) * pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(10,20,14,0.75)'; ctx.fillRect(0, H - 30, W, 30);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 15px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('화면을 누른 채 뒤로 당겼다 놓으세요', W / 2, H - 10);
+    return;
+  }
+  const px = drag.sx - drag.x, py = drag.sy - drag.y, len = Math.hypot(px, py);
+  if (len < 4) return;
+  const pull = Math.min(MAX_PULL, len), p = pull / MAX_PULL, nx = px / len, ny = py / len;
+  // 당기는 고무줄
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(ball.x - nx * pull * 0.6, ball.y - ny * pull * 0.6); ctx.stroke();
+  ctx.setLineDash([]);
+  // 방향 화살표
+  const col = `hsl(${120 - 120 * p}, 85%, 55%)`;
+  const ax = ball.x + nx * (14 + pull * 0.9), ay = ball.y + ny * (14 + pull * 0.9);
+  ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(ball.x + nx * 12, ball.y + ny * 12); ctx.lineTo(ax, ay); ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(ax + nx * 12, ay + ny * 12); ctx.lineTo(ax - ny * 8, ay + nx * 8); ctx.lineTo(ax + ny * 8, ay - nx * 8); ctx.fill();
+  ctx.lineCap = 'butt';
+  // 파워 표시
+  ctx.fillStyle = 'rgba(10,20,14,0.8)'; rr(ball.x - 26, ball.y + 16, 52, 20, 6); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(Math.round(p * 100) + '%', ball.x, ball.y + 30);
+}
+
+function drawMessage() {
+  if (!message) return;
+  const t = message.t;
+  const scale = t < 0.2 ? 0.5 + t * 3 : t < 0.3 ? 1.1 - (t - 0.2) : 1;
+  const alpha = t > 1.4 ? Math.max(0, 1 - (t - 1.4) / 0.4) : 1;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(W / 2, H / 2 - 20); ctx.scale(scale, scale);
+  ctx.textAlign = 'center'; ctx.font = 'bold 50px "Segoe UI", "Malgun Gothic", sans-serif';
+  ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(message.text, 0, 0);
+  ctx.fillStyle = message.color; ctx.fillText(message.text, 0, 0);
+  if (message.sub) {
+    ctx.font = 'bold 22px "Malgun Gothic", sans-serif'; ctx.lineWidth = 5;
+    ctx.strokeText(message.sub, 0, 36); ctx.fillStyle = '#fff'; ctx.fillText(message.sub, 0, 36);
+  }
+  ctx.restore();
+}
+
+function drawGameOver() {
+  if (phase !== 'over') return;
+  const t = total(), par = HOLES.reduce((a, h) => a + h.par, 0), d = t - par;
+  ctx.fillStyle = 'rgba(8,14,10,0.82)'; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffcf3f'; ctx.font = 'bold 38px "Malgun Gothic", sans-serif'; ctx.fillText('라운드 종료', W / 2, 150);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 84px "Segoe UI", sans-serif'; ctx.fillText(t + '타', W / 2, 250);
+  ctx.font = '20px "Malgun Gothic", sans-serif'; ctx.fillStyle = '#c7d6cc';
+  ctx.fillText(`파 ${par} 기준 ${d > 0 ? '+' + d : d === 0 ? '이븐' : d}`, W / 2, 290);
+  const grade = d <= -4 ? '프로 골퍼 수준! 🏆' : d <= 0 ? '훌륭한 라운드!' : d <= 6 ? '좋은 플레이였어요' : '다음엔 더 잘할 수 있어요';
+  ctx.fillText(grade, W / 2, 322);
+  if (t === best) { ctx.fillStyle = '#ffcf3f'; ctx.fillText('★ 최고 기록 ★', W / 2, 356); }
+  ctx.fillStyle = '#fff'; ctx.fillText('클릭하여 새 게임 시작', W / 2, 410);
+}
+
+function render() {
+  drawCourse(); drawBall(); drawAim(); drawMessage(); drawGameOver();
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+newGame();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

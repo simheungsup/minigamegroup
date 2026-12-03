@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>볼링 게임 소개</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Bowlby+One&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a neighbourhood bowling alley, warm and a little retro
+   IDEA the alley itself: red back wall, maple lanes, pins with cherry neck stripes, the paper score sheet
+   PICTURE a perspective view down the lane, a blue ball rolling into the rack and scattering pins
+   COLOUR maple ground, alley red wall, ball blue support, pin white; night = the same alley after closing
+   TYPE Bowlby One (Latin logo) + Black Han Sans (Korean display) + Noto Sans KR text
+   LAYOUT nav, title row with facts, full-width lane scene; then features, steps, score sheet, tips, CTA, footer; stacks under 600px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7ecdb,#1b110a);--ink:light-dark(#2a160a,#f5e7d3);--soft:light-dark(#6b4a33,#c9ad8f);
+--panel:light-dark(#fffaf2,#271910);--line:light-dark(#e2cfb4,#3d2a1b);
+--red:#c8102e;--wall:light-dark(#a3122a,#5c0a18);--blue:light-dark(#2f4fd1,#8198ff);--wood:light-dark(#e3b97f,#7a5232)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+a{color:inherit}
+img,svg{max-width:100%}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(40px,5vw,80px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,44px);margin-bottom:12px}
+h3{font-size:22px;margin-bottom:6px}
+.lead{font-size:17px;color:var(--soft);max-width:62ch;margin:0 0 32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:700;text-decoration:none;font-size:16px;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn:focus-visible,nav a:focus-visible{outline:3px solid #ffd43b;outline-offset:3px}
+.btn.main{background:#fff;color:#a3122a}
+.btn.ghost{color:#fff;border:2px solid #ffffff88}
+.btn.blue{background:var(--blue);color:#fff}
+/* nav + hero */
+.hero{background:var(--wall);color:#fff}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:14px max(5vw,16px);max-width:1240px;margin:0 auto}
+.logo{font-family:"Bowlby One",sans-serif;font-size:24px;text-decoration:none;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo svg{width:16px;height:40px}
+nav .links{display:flex;flex-wrap:wrap;gap:4px 20px}
+nav .links a{text-decoration:none;font-weight:700;opacity:.88;padding:6px 0}
+nav .links a:hover{opacity:1;text-decoration:underline;text-underline-offset:6px}
+nav .btn{min-height:40px;padding:0 18px}
+.intro{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 48px;align-items:end;padding:clamp(20px,4vw,48px) max(5vw,16px) 28px;max-width:1240px;margin:0 auto}
+.intro h1{font-size:clamp(40px,6vw,68px)}
+.intro h1 span{font-family:"Bowlby One",sans-serif;display:block;font-size:.62em;letter-spacing:.01em;opacity:.9}
+.intro p{font-size:17px;max-width:46ch;margin:16px 0 24px;color:#ffe3e3}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.facts li{border-top:3px solid #ffffff55;padding-top:10px}
+.facts b{display:block;font-family:"Bowlby One",sans-serif;font-size:clamp(28px,3.4vw,40px);line-height:1.1;white-space:nowrap}
+.facts small{font-size:14px;color:#ffe3e3}
+.scene{display:block;width:100%;height:clamp(260px,38vw,500px)}
+.ball,.pin{transform-box:fill-box;transform-origin:50% 100%}
+.ball{transform-origin:50% 50%;animation:roll 4.6s cubic-bezier(.35,.1,.6,1) infinite}
+.pin{animation:hit 4.6s ease-out infinite}
+@keyframes roll{0%{transform:translate(0,0) scale(1);opacity:1}46%{transform:translate(-14px,-212px) scale(.26);opacity:1}62%{transform:translate(-18px,-236px) scale(.18);opacity:0}92%{transform:translate(0,0) scale(1);opacity:0}100%{opacity:1}}
+@keyframes hit{0%,44%{transform:none;opacity:1}58%{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:1}78%{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}90%{transform:none;opacity:0}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ball,.pin{animation:none}html{scroll-behavior:auto}}
+/* features */
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card svg{width:64px;height:64px;display:block;margin-bottom:14px}
+.card p{margin:0;color:var(--soft);font-size:15px}
+/* steps */
+.how{background:var(--panel);border-block:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-bottom:40px}
+.step svg{width:100%;height:auto;border-radius:12px;display:block;margin-bottom:14px}
+.step h3 b{color:var(--red);margin-right:6px}
+.step p{margin:0;color:var(--soft)}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 32px;max-width:860px}
+.keys div{display:flex;gap:12px;align-items:center;border-bottom:1px dashed var(--line);padding:8px 0}
+kbd{font:700 14px "Noto Sans KR",sans-serif;background:var(--bg);border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 9px;white-space:nowrap}
+.keys span{color:var(--soft)}
+/* score */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:40px;align-items:start}
+.rules{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.rules li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start}
+.mark{font-family:"Bowlby One",sans-serif;font-size:22px;height:52px;border-radius:10px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line)}
+.mark.x{color:var(--red)}.mark.s{color:var(--blue)}
+.rules p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.sheet{background:#fbf6ea;color:#1a1d29;border-radius:12px;padding:16px;box-shadow:0 2px 0 #0002}
+.sheet .scroll{overflow-x:auto}
+.board{display:grid;grid-template-columns:repeat(9,minmax(46px,1fr)) minmax(66px,1.4fr);border:2px solid #2d3553;border-radius:6px;overflow:hidden;min-width:520px}
+.fr{border-right:1px solid #b9b2a0}.fr:last-child{border-right:0}
+.fr .n{background:#2d3553;color:#dfe3f0;font-size:13px;text-align:center}
+.fr .r{display:flex;justify-content:flex-end;height:26px}
+.fr .r span{flex:0 0 22px;border-left:1px solid #c9c2b0;border-bottom:1px solid #c9c2b0;text-align:center;font-weight:700;line-height:25px}
+.fr .r .x{color:#c8102e}.fr .r .s{color:#2f4fd1}
+.fr .t{text-align:center;font-weight:700;font-size:17px;height:30px;line-height:30px;font-variant-numeric:tabular-nums}
+.sheet .note{font-size:14px;color:#5b5446;margin:12px 0 0}
+.sheet .note b{color:#1a1d29}
+/* tips */
+.tips{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:40px;align-items:center}
+.tips svg{width:100%;height:auto;display:block;border-radius:14px}
+.tiplist{list-style:none;margin:0;padding:0;counter-reset:t;display:grid;gap:18px}
+.tiplist li{padding-left:44px;position:relative}
+.tiplist li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+.tiplist p{margin:4px 0 0;color:var(--soft)}
+/* closing */
+.closing{background:var(--blue);color:#fff;text-align:left}
+.closing .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
+.closing p{margin:8px 0 0;color:#e3e8ff;max-width:52ch}
+.closing .btn.main{color:var(--blue)}
+footer{background:#160d07;color:#c9ad8f;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+footer .band{padding-block:28px}
+footer a{color:#f5e7d3}
+@media (max-width:900px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.split,.tips{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.intro{grid-template-columns:minmax(0,1fr)}.steps,.grid4,.keys{grid-template-columns:minmax(0,1fr)}nav .links{order:3;width:100%}.facts b{font-size:26px}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav>
+    <a class="logo" href="#top" id="top">
+      <svg viewBox="0 0 20 60" aria-hidden="true"><use href="#pinShape"/></svg>BOWLING
+    </a>
+    <div class="links">
+      <a href="../../index.html">← 게임 목록</a><a href="#features">특징</a><a href="#how">플레이 방법</a><a href="#score">점수 계산</a><a href="#tips">공략</a>
+    </div>
+    <a class="btn main play" href="index.html">지금 플레이</a>
+  </nav>
+
+  <div class="intro">
+    <div>
+      <h1><span>STRIKE IT</span>브라우저에서 바로 즐기는 10프레임 볼링</h1>
+      <p>위치를 잡고, 조준하고, 파워를 정해서 굴리세요. 핀 하나하나가 부딪히며 쓰러지는 물리 효과와 정식 점수 계산을 갖춘 볼링 게임입니다.</p>
+      <div class="cta">
+        <a class="btn main play" href="index.html">게임 시작하기 ▶</a>
+        <a class="btn ghost" href="#how">플레이 방법 보기</a>
+      </div>
+    </div>
+    <ul class="facts">
+      <li><b>10</b><small>정식 프레임</small></li>
+      <li><b>3</b><small>단계 투구</small></li>
+      <li><b>0</b><small>설치할 것</small></li>
+    </ul>
+  </div>
+
+  <svg class="scene" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" role="img" aria-label="레인 끝의 핀을 향해 굴러가는 파란 볼링공">
+    <defs>
+      <path id="pinShape" d="M10 0C14 0 15.2 5 14.2 10C13.4 14.5 12 17 12.4 20.5C13 26 19 32 19 42C19 51 15.5 57 13.5 60H6.5C4.5 57 1 51 1 42C1 32 7 26 7.6 20.5C8 17 6.6 14.5 5.8 10C4.8 5 6 0 10 0Z" fill="#fbfbfd"/>
+      <symbol id="pin" viewBox="0 0 20 60" overflow="visible">
+        <ellipse cx="11" cy="60" rx="10" ry="2.6" fill="#0004"/>
+        <use href="#pinShape"/>
+        <path d="M14.2 10C13.4 14.5 12 17 12.4 20.5C13 26 19 32 19 42C19 51 15.5 57 13.5 60H11C13 55 15 49 15 42C15 33 10.5 27 10.6 20C10.7 16 12.5 13 12 9Z" fill="#c9cdd8"/>
+        <rect x="6.6" y="12.6" width="7" height="1.8" fill="#d6202b"/>
+        <rect x="6.9" y="15.8" width="6.2" height="1.8" fill="#d6202b"/>
+      </symbol>
+      <radialGradient id="ballG" cx="35%" cy="30%" r="75%">
+        <stop offset="0" stop-color="#9fb4ff"/><stop offset=".4" stop-color="#3655d8"/><stop offset="1" stop-color="#0e1850"/>
+      </radialGradient>
+      <linearGradient id="woodG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f3d9a8"/><stop offset="1" stop-color="#cf9a58"/>
+      </linearGradient>
+      <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2b170b"/><stop offset="1" stop-color="#4a2a14"/>
+      </linearGradient>
+    </defs>
+    <rect y="150" width="1200" height="70" fill="#00000033"/>
+    <g id="monitors"></g>
+    <rect y="214" width="1200" height="306" fill="url(#floorG)"/>
+    <g id="lanes"></g>
+    <g id="pins"></g>
+    <g class="ball">
+      <ellipse cx="606" cy="486" rx="44" ry="9" fill="#0006"/>
+      <circle cx="600" cy="440" r="46" fill="url(#ballG)"/>
+      <circle cx="588" cy="420" r="5.5" fill="#070c2c"/><circle cx="606" cy="420" r="5.5" fill="#070c2c"/><circle cx="597" cy="440" r="6.5" fill="#070c2c"/>
+      <ellipse cx="582" cy="414" rx="14" ry="7" fill="#fff" opacity=".35" transform="rotate(-30 582 414)"/>
+    </g>
+  </svg>
+</header>
+
+<main>
+  <section class="band" id="features">
+    <div class="wrap">
+      <h2>진짜 레인 위에 있는 것처럼</h2>
+      <p class="lead">공을 어디로, 어떻게 굴렸는지에 따라 결과가 달라집니다. 같은 스트라이크도 매번 다르게 쓰러집니다.</p>
+      <div class="grid4">
+        <article class="card">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#pin" x="10" y="8" width="16" height="48"/><g transform="rotate(38 40 40)"><use href="#pin" x="32" y="10" width="16" height="48"/></g><path d="M30 18l6-6M33 26l8-3M27 12l1-8" stroke="#c8102e" stroke-width="3" stroke-linecap="round"/></svg>
+          <h3>핀 물리 엔진</h3>
+          <p>공과 핀, 핀과 핀이 서로 부딪힙니다. 옆벽에 맞고 튕겨 나온 핀이 남은 핀을 쓰러뜨리기도 합니다.</p>
+        </article>
+        <article class="card">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M46 60C46 40 44 24 22 8" fill="none" stroke="#da77f2" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/><circle cx="46" cy="52" r="9" fill="url(#ballG)"/><path d="M15 9l7-1 1 7" fill="none" stroke="#da77f2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>훅 회전</h3>
+          <p>Q·E로 좌우 회전을 4단계까지 줄 수 있습니다. 공이 레인 뒤쪽에서 휘어 들어갑니다.</p>
+        </article>
+        <article class="card">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="14" width="56" height="36" rx="4" fill="#fbf6ea" stroke="#2d3553" stroke-width="2.5"/><path d="M32 14v36M4 30h56M18 14v16M46 14v16" stroke="#2d3553" stroke-width="1.5"/><path d="M22 18l8 8M30 18l-8 8" stroke="#c8102e" stroke-width="3" stroke-linecap="round"/><path d="M50 27l8-8" stroke="#2f4fd1" stroke-width="3" stroke-linecap="round"/><rect x="11" y="37" width="14" height="5" rx="2" fill="#2d3553"/><rect x="39" y="37" width="14" height="5" rx="2" fill="#2d3553"/></svg>
+          <h3>정식 점수 계산</h3>
+          <p>스트라이크·스페어 보너스와 10프레임 보너스 투구까지 실제 볼링 규칙 그대로 계산합니다.</p>
+        </article>
+        <article class="card">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 24h10l14-12v40L18 40H8z" fill="#2f4fd1"/><path d="M40 22c5 5 5 15 0 20M47 15c9 9 9 25 0 34" fill="none" stroke="#c8102e" stroke-width="3.5" stroke-linecap="round"/></svg>
+          <h3>효과음과 최고 기록</h3>
+          <p>굴러가는 소리, 핀 부딪히는 소리, 스트라이크 팡파르. 최고 점수는 브라우저에 저장됩니다.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band how" id="how">
+    <div class="wrap">
+      <h2>클릭 세 번이면 한 투구</h2>
+      <p class="lead">마우스만 있으면 되고, 키보드로도 플레이할 수 있습니다. 화면 아래에 지금 해야 할 단계가 표시됩니다.</p>
+      <div class="steps" id="steps"></div>
+      <h3>키 조작</h3>
+      <div class="keys">
+        <div><kbd>←</kbd><kbd>→</kbd><span>공 위치 이동 (1단계)</span></div>
+        <div><kbd>Space</kbd><span>클릭 대신 다음 단계로</span></div>
+        <div><kbd>Q</kbd><kbd>E</kbd><span>훅 방향과 세기 조절</span></div>
+        <div><kbd>M</kbd><span>소리 켜기 / 끄기</span></div>
+        <div><kbd>R</kbd><span>새 게임</span></div>
+        <div><kbd>클릭</kbd><span>게임 종료 화면에서 다시 시작</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="score">
+    <div class="wrap split">
+      <div>
+        <h2>점수는 이렇게 쌓입니다</h2>
+        <p class="lead">핀을 쓰러뜨린 개수에 보너스가 더해집니다. 한 게임 최고 점수는 300점입니다.</p>
+        <ul class="rules">
+          <li><span class="mark x">X</span><div><h3>스트라이크</h3><p>첫 투구에 10개를 모두 쓰러뜨리면 10점에 다음 두 투구의 점수를 더합니다. 연속으로 치면 DOUBLE, TURKEY가 뜹니다.</p></div></li>
+          <li><span class="mark s">/</span><div><h3>스페어</h3><p>두 투구로 10개를 모두 쓰러뜨리면 10점에 다음 한 투구의 점수를 더합니다.</p></div></li>
+          <li><span class="mark">7</span><div><h3>오픈 프레임</h3><p>두 번 던져도 핀이 남으면 쓰러뜨린 개수만 점수가 됩니다. <b>-</b>는 0개입니다.</p></div></li>
+          <li><span class="mark">10</span><div><h3>10프레임</h3><p>마지막 프레임에서 스트라이크나 스페어를 치면 한 번 더 던져 최대 3구까지 칩니다.</p></div></li>
+        </ul>
+      </div>
+      <div class="sheet">
+        <div class="scroll"><div class="board" id="board"></div></div>
+        <p class="note" id="note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band how" id="tips">
+    <div class="wrap tips">
+      <svg viewBox="0 0 400 420" role="img" aria-label="헤드핀과 3번 핀 사이 포켓으로 휘어 들어가는 공의 경로">
+        <rect width="400" height="420" fill="url(#woodG)"/>
+        <g id="boards"></g>
+        <rect x="0" y="0" width="34" height="420" fill="#2b2f3d"/><rect x="366" y="0" width="34" height="420" fill="#2b2f3d"/>
+        <path d="M200 410V250" stroke="#fff" stroke-width="3" stroke-dasharray="6 9" opacity=".7"/>
+        <path d="M232 410C234 330 232 250 212 168" fill="none" stroke="#c8102e" stroke-width="5" stroke-linecap="round"/>
+        <g id="rack"></g>
+        <circle cx="232" cy="396" r="18" fill="url(#ballG)"/>
+        <g font-family="Noto Sans KR,sans-serif" font-weight="700" font-size="15" style="paint-order:stroke" stroke="#f3d9a8" stroke-width="5">
+          <text x="248" y="292" fill="#c8102e">포켓 라인</text>
+          <text x="96" y="292" fill="#2a160a">정면 라인</text>
+        </g>
+      </svg>
+      <div>
+        <h2>스트라이크를 노린다면</h2>
+        <p class="lead">헤드핀을 정면으로 맞히는 것보다, 1번과 3번 핀 사이 '포켓'을 비스듬히 파고드는 공이 핀을 더 많이 쓰러뜨립니다.</p>
+        <ol class="tiplist">
+          <li><h3>공은 가운데보다 살짝 오른쪽에</h3><p>레인 중앙에서 반 칸쯤 오른쪽에서 출발하면 포켓으로 가는 각도를 만들기 쉽습니다.</p></li>
+          <li><h3>왼쪽 훅 2칸</h3><p>Q를 두 번 눌러 왼쪽 훅을 주면 공이 뒤쪽에서 헤드핀의 오른쪽 옆구리로 휘어 들어갑니다.</p></li>
+          <li><h3>파워는 30~70%</h3><p>너무 세게 던지면 훅이 덜 먹습니다. 중간 파워에서 핀 액션이 가장 좋습니다.</p></li>
+          <li><h3>남은 핀은 정면으로</h3><p>스페어를 노릴 때는 훅을 0으로 돌리고 남은 핀을 향해 똑바로 굴리는 편이 정확합니다.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="band closing">
+    <div class="wrap">
+      <div>
+        <h2>레인이 비어 있습니다</h2>
+        <p>설치나 회원가입 없이 바로 시작됩니다. 다른 미니 게임도 게임 목록에서 골라 즐길 수 있습니다.</p>
+      </div>
+      <a class="btn main play" href="index.html">게임 시작하기 ▶</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="band"><div class="wrap">
+    <span><b style="font-family:'Bowlby One',sans-serif;color:#f5e7d3">BOWLING</b> · HTML 파일 하나로 만든 브라우저 볼링 게임</span>
+    <span><a href="#features">특징</a> · <a href="#how">플레이 방법</a> · <a href="#score">점수 계산</a> · <a href="#tips">공략</a> · <a class="play" href="index.html">플레이</a> · <a href="../../index.html">게임 목록</a></span>
+  </div></div>
+</footer>
+
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+// ----- 히어로 레인 -----
+const TOP = 214, BOT = 520, wAt = y => 170 + (y - TOP) * (590 / (BOT - TOP));
+const xAt = (y, k, f) => 600 + (k * 1.24 + f - 0.5) * wAt(y);
+let lanes = '';
+for (const k of [-2, -1, 0, 1, 2]) {
+  const g = (f, y) => `${xAt(y, k, f)},${y}`;
+  lanes += `<polygon points="${g(-0.12, TOP)} ${g(1.12, TOP)} ${g(1.12, BOT)} ${g(-0.12, BOT)}" fill="#1b1d26"/>`;
+  lanes += `<polygon points="${g(0, TOP)} ${g(1, TOP)} ${g(1, BOT)} ${g(0, BOT)}" fill="url(#woodG)" opacity="${k ? .82 : 1}"/>`;
+  for (let i = 1; i < 13; i++) lanes += `<line x1="${xAt(TOP, k, i / 13)}" y1="${TOP}" x2="${xAt(BOT, k, i / 13)}" y2="${BOT}" stroke="#7a4a1a" stroke-opacity=".14"/>`;
+  for (let i = 1; i <= 7; i++) {
+    const y = 360 - Math.abs(4 - i) * 9, x = xAt(y, k, i / 8), s = wAt(y) / 60;
+    lanes += `<path d="M${x} ${y - 4 * s}l${-1.4 * s} ${5 * s}h${2.8 * s}z" fill="#7a3b10" opacity=".7"/>`;
+  }
+}
+document.getElementById('lanes').innerHTML = lanes;
+
+// 모니터
+let mon = '';
+for (const k of [-1, 0, 1]) {
+  const x = 600 + k * 330;
+  mon += `<line x1="${x}" y1="0" x2="${x}" y2="64" stroke="#0007" stroke-width="4"/><rect x="${x - 70}" y="64" width="140" height="74" rx="6" fill="#141826"/><rect x="${x - 62}" y="72" width="124" height="58" rx="3" fill="${k ? '#22305e' : '#2f4fd1'}"/>`;
+  mon += k ? `<path d="M${x - 50} 88h100M${x - 50} 102h100M${x - 50} 116h70" stroke="#ffffff55" stroke-width="5" stroke-linecap="round"/>`
+           : `<text x="${x}" y="112" text-anchor="middle" font-family="Bowlby One,sans-serif" font-size="26" fill="#fff">STRIKE</text>`;
+}
+document.getElementById('monitors').innerHTML = mon;
+
+// 핀 (뒷줄부터 그려서 앞줄이 위로)
+const rack = [];
+for (let r = 3; r >= 0; r--) for (let j = 0; j <= r; j++) rack.push({ r, j });
+let pinsSvg = '';
+const pinRow = (k, scale, animate) => rack.map(({ r, j }) => {
+  const y = TOP + 10 - r * 6, w = wAt(y), h = 40 * (1 - r * 0.07) * scale;
+  const x = 600 + k * 1.24 * wAt(y) + (j - r / 2) * w * 0.17 - h / 6;
+  const dx = ((j - r / 2) * 70 + (Math.sin(r * 7 + j) * 30)).toFixed(0);
+  const style = animate ? ` class="pin" style="--dx:${dx}px;--dy:${(-20 - r * 6)}px;--r:${(j - r / 2 || 0.6) * 70}deg"` : '';
+  return `<g${style}><use href="#pin" x="${x}" y="${y - h}" width="${h / 3}" height="${h}"/></g>`;
+}).join('');
+pinsSvg = pinRow(-1, .9, false) + pinRow(1, .9, false) + pinRow(0, 1, true);
+document.getElementById('pins').innerHTML = pinsSvg;
+
+// ----- 플레이 방법 그림 -----
+const panel = inner => `<svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="url(#woodG)"/>${Array.from({length: 11}, (_, i) => `<line x1="${30 + i * 18}" y1="0" x2="${30 + i * 18}" y2="150" stroke="#7a4a1a" stroke-opacity=".14"/>`).join('')}<rect width="24" height="150" fill="#2b2f3d"/><rect x="216" width="24" height="150" fill="#2b2f3d"/><rect y="104" width="240" height="4" fill="#c8102e"/>${inner}</svg>`;
+const ball = (x, y) => `<circle cx="${x}" cy="${y}" r="15" fill="url(#ballG)"/>`;
+const steps = [
+  ['1', '위치 잡기', '마우스를 좌우로 움직이거나 ←→ 키로 공의 출발 위치를 정하고 클릭합니다.',
+   ball(140, 128) + `<path d="M108 128l10-8v16zM172 128l-10-8v16z" fill="#fff"/><path d="M140 110V20" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 7" opacity=".8"/>`],
+  ['2', '조준 고정', '좌우로 흔들리는 노란 조준선을 원하는 순간에 클릭합니다. 예상 경로가 점선으로 보입니다.',
+   ball(120, 128) + `<path d="M120 110L96 20M120 110L144 20" stroke="#fff" stroke-width="2" opacity=".5"/><path d="M120 110L132 36" stroke="#ffd43b" stroke-width="4" stroke-linecap="round"/><path d="M134 24l-9 13h12z" fill="#ffd43b"/>` + [0, 1, 2, 3, 4].map(i => `<circle cx="${120 + i * 3}" cy="${92 - i * 14}" r="2.6" fill="#ffd43b"/>`).join('')],
+  ['3', '파워 결정', '오르내리는 파워 게이지를 클릭하면 공이 굴러갑니다. 너무 세면 훅이 덜 먹습니다.',
+   ball(110, 128) + `<rect x="168" y="22" width="22" height="110" rx="3" fill="#141826"/><rect x="171" y="62" width="16" height="67" fill="#40c057"/><rect x="171" y="62" width="16" height="22" fill="#fab005"/><path d="M162 62h34" stroke="#fff" stroke-width="2"/>`]
+];
+document.getElementById('steps').innerHTML = steps.map(([n, t, d, art]) =>
+  `<article class="step">${panel(art)}<h3><b>${n}</b>${t}</h3><p>${d}</p></article>`).join('');
+
+// ----- 점수표 예시 (게임과 같은 계산) -----
+const frames = [[10], [7, 3], [9, 0], [10], [10], [8, 1], [6, 4], [10], [9, 1], [10, 10, 8]];
+const rolls = [], starts = [];
+frames.forEach(f => { starts.push(rolls.length); rolls.push(...f); });
+let total = 0;
+const cum = frames.map((f, i) => {
+  const s = starts[i];
+  let v;
+  if (i === 9) v = f.reduce((a, b) => a + b, 0);
+  else if (f[0] === 10) v = 10 + rolls[s + 1] + rolls[s + 2];
+  else if (f[0] + f[1] === 10) v = 10 + rolls[s + 2];
+  else v = f[0] + f[1];
+  return total += v;
+});
+const sym = n => n === 0 ? '-' : String(n);
+const marks = (f, i) => {
+  if (i < 9) return f[0] === 10 ? ['', 'X'] : [sym(f[0]), f[0] + f[1] === 10 ? '/' : sym(f[1])];
+  const m = [f[0] === 10 ? 'X' : sym(f[0])];
+  m.push(f[0] === 10 ? (f[1] === 10 ? 'X' : sym(f[1])) : (f[0] + f[1] === 10 ? '/' : sym(f[1])));
+  if (f.length > 2) {
+    const fresh = (f[0] === 10 && f[1] === 10) || (f[0] !== 10 && f[0] + f[1] === 10);
+    m.push(fresh ? (f[2] === 10 ? 'X' : sym(f[2])) : (f[1] + f[2] === 10 ? '/' : sym(f[2])));
+  }
+  return m;
+};
+document.getElementById('board').innerHTML = frames.map((f, i) =>
+  `<div class="fr"><div class="n">${i + 1}</div><div class="r">${marks(f, i).map(t => `<span class="${t === 'X' ? 'x' : t === '/' ? 's' : ''}">${t}</span>`).join('')}</div><div class="t">${cum[i]}</div></div>`).join('');
+const f1 = 10 + rolls[1] + rolls[2];
+document.getElementById('note').innerHTML =
+  `예시 게임. 1프레임 스트라이크는 다음 두 투구(${rolls[1]}, ${rolls[2]})를 더해 <b>${f1}점</b>, 4·5프레임처럼 스트라이크가 이어지면 프레임 하나가 최대 30점까지 올라갑니다. 최종 <b>${total}점</b>.`;
+
+// ----- 공략 그림 -----
+let b = '';
+for (let i = 1; i < 18; i++) b += `<line x1="${34 + i * 18.4}" y1="0" x2="${34 + i * 18.4}" y2="420" stroke="#7a4a1a" stroke-opacity=".14"/>`;
+document.getElementById('boards').innerHTML = b;
+const num = [7, 8, 9, 10, 4, 5, 6, 2, 3, 1];
+let r2 = '', n = 0;
+for (let r = 3; r >= 0; r--) for (let j = 0; j <= r; j++) {
+  const x = 200 + (j - r / 2) * 58, y = 160 - r * 50;
+  const hot = num[n] === 1 || num[n] === 3;
+  r2 += `<circle cx="${x + 2}" cy="${y + 3}" r="15" fill="#0003"/><circle cx="${x}" cy="${y}" r="15" fill="#fbfbfd" stroke="${hot ? '#c8102e' : '#c9cdd8'}" stroke-width="${hot ? 3 : 1.5}"/><circle cx="${x}" cy="${y}" r="8.5" fill="none" stroke="#d6202b" stroke-width="2"/><text x="${x}" y="${y + 4.5}" text-anchor="middle" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#2a160a">${num[n]}</text>`;
+  n++;
+}
+document.getElementById('rack').innerHTML = r2;
+}
+</script>
+</body>
+</html>
